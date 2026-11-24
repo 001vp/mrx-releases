@@ -10,6 +10,8 @@ The unified Windows installer with a free DEMO and license activation is under d
 
 Future verified builds will be available on the [Releases page](https://github.com/001vp/mrx-releases/releases). Download the installer from the release assets, not the automatically generated source archives.
 
+Each approved Windows release is intended to contain exactly one customer installer (`MRX_PRO_Setup_v<version>.exe`) and `SHA256SUMS.txt`. Build artifacts and intermediate archives are private and temporary; they are not public downloads. This repository does not build or store the private application source.
+
 ## Access
 
 - DEMO: limited, read-only market preview without a product license.
