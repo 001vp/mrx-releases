@@ -1,0 +1,55 @@
+name: Publish MRX PRO 7 packages
+on:
+  push:
+    branches: [release/mrx7-distribution]
+    paths: [.github/workflows/publish-mrx7.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare encrypted transfer of verified installer download locations
+        run: |
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$RUNNER_TEMP/transfer.pem" 2>/dev/null
+          chmod 600 "$RUNNER_TEMP/transfer.pem"
+          openssl pkey -in "$RUNNER_TEMP/transfer.pem" -pubout
+      - name: Receive verified installer locations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in {1..145}; do
+            if gh api "repos/$GITHUB_REPOSITORY/contents/transfer-$GITHUB_RUN_ID.json?ref=release/mrx7-distribution" --jq .content 2>/dev/null | base64 -d > "$RUNNER_TEMP/transfer.json" && test -s "$RUNNER_TEMP/transfer.json"; then break; fi
+            sleep 18
+          done
+          test -s "$RUNNER_TEMP/transfer.json"
+      - name: Verify and publish three installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          python - <<'PY'
+          import base64,hashlib,json,os,pathlib,shutil,subprocess,urllib.parse,urllib.request,zipfile
+          tmp=pathlib.Path(os.environ["RUNNER_TEMP"])
+          data=json.loads((tmp/"transfer.json").read_text())
+          files={"windows":("MRX PRO Setup.exe","MRX_PRO_Setup_v7.0.0.exe"),"arm64":("MRX-PRO-7-Trade-arm64.dmg","MRX-PRO-7-Trade-arm64.dmg"),"x86_64":("MRX-PRO-7-Trade-x86_64.dmg","MRX-PRO-7-Trade-x86_64.dmg")}
+          for platform,(source,name) in files.items():
+              enc=data[platform]
+              key=subprocess.check_output(["openssl","pkeyutl","-decrypt","-inkey",str(tmp/"transfer.pem"),"-pkeyopt","rsa_padding_mode:oaep","-pkeyopt","rsa_oaep_md:sha256"],input=base64.b64decode(enc["key"]))
+              plain=subprocess.check_output(["openssl","enc","-d","-aes-256-cbc","-K",key[:32].hex(),"-iv",key[32:].hex()],input=base64.b64decode(enc["body"]))
+              record=json.loads(plain); url=record["url"]; u=urllib.parse.urlsplit(url)
+              assert u.scheme=="https" and (u.hostname.endswith(".blob.core.windows.net") or u.hostname.endswith(".githubusercontent.com"))
+              with urllib.request.urlopen(url, timeout=180) as r, (tmp/"in.zip").open("wb") as f: shutil.copyfileobj(r,f)
+              with zipfile.ZipFile(tmp/"in.zip") as z:
+                  members=[i for i in z.infolist() if pathlib.PurePosixPath(i.filename).name==source]
+                  assert len(members)==1
+                  with z.open(members[0]) as src, open("out/"+name,"wb") as dst: shutil.copyfileobj(src,dst)
+              with open("out/"+name,"rb") as f: assert hashlib.file_digest(f,"sha256").hexdigest()==record["sha256"]
+          PY
+          (cd out && sha256sum *.exe *.dmg > SHA256SUMS.txt)
+          gh release create v7.0.0 out/* --draft --title "MRX PRO 7.0 · Windows and macOS" --notes "Windows x64, macOS Apple Silicon and Intel. Verify the installer using SHA256SUMS.txt. Fee terms and instructions: https://mrxpro.trade/downloads.html."
+          gh release edit v7.0.0 --draft=false
