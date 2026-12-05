@@ -14,10 +14,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Prepare encrypted transfer of verified installer download locations
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$RUNNER_TEMP/transfer.pem" 2>/dev/null
           chmod 600 "$RUNNER_TEMP/transfer.pem"
-          openssl pkey -in "$RUNNER_TEMP/transfer.pem" -pubout
+          openssl pkey -in "$RUNNER_TEMP/transfer.pem" -pubout -out "$RUNNER_TEMP/transfer.pub"
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/key-$GITHUB_RUN_ID.pem" -f branch=release/mrx7-distribution -f message="Publish one-time package transfer public key" -f content="$(base64 -w0 "$RUNNER_TEMP/transfer.pub")" --silent
       - name: Receive verified installer locations
         env:
           GH_TOKEN: ${{ github.token }}
