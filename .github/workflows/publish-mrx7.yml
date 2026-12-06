@@ -54,5 +54,5 @@ jobs:
               with open("out/"+name,"rb") as f: assert hashlib.file_digest(f,"sha256").hexdigest()==record["sha256"]
           PY
           (cd out && sha256sum *.exe *.dmg > SHA256SUMS.txt)
-          gh release create v7.0.0 out/* --draft --title "MRX PRO 7.0 · Windows and macOS" --notes "Windows x64, macOS Apple Silicon and Intel. Verify the installer using SHA256SUMS.txt. Fee terms and instructions: https://mrxpro.trade/downloads.html."
-          gh release edit v7.0.0 --draft=false
+          gh release create v7.0.0-r2 out/* --draft --title "MRX PRO 7.0 · Revision 2 · Windows and macOS" --notes "Windows x64, macOS Apple Silicon and Intel. Verify the installer using SHA256SUMS.txt. Fee terms and instructions: https://mrxpro.trade/downloads.html."
+          gh release edit v7.0.0-r2 --draft=false
